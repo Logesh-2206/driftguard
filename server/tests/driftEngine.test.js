@@ -1,5 +1,6 @@
 import {
   analyzeProjectDrift,
+  compareEnvironments,
   computeRevisionChanges,
   maskSecretValue,
   validateTypedValue,
@@ -118,6 +119,56 @@ describe('driftEngine', () => {
       expect(result.summary.averageReadiness).toBe(100);
       expect(result.summary.criticalCount).toBe(0);
       expect(result.summary.sharedSecretCount).toBe(0);
+    });
+
+    test('compareEnvironments detects added, removed, updated and applies secret masking', () => {
+      const baseEntries = [
+        { key: 'PORT', value: '3000' },
+        { key: 'JWT_SECRET', value: 'super-secret-value-123' },
+        { key: 'OLD_KEY', value: 'old' },
+        { key: 'UNUSED', value: 'value' },
+        { key: 'SECRET_CHANGE', value: 'oldSecret' },
+      ];
+
+      const targetEntries = [
+        { key: 'PORT', value: '8080' }, // updated
+        { key: 'NEW_KEY', value: 'new' }, // added
+        { key: 'UNUSED', value: 'changed' }, // updated
+        // OLD_KEY removed
+        { key: 'SECRET_CHANGE', value: 'newSecret' }, // updated secret
+      ];
+
+      const secretKeys = new Set(['JWT_SECRET', 'SECRET_CHANGE']);
+      const result = compareEnvironments(baseEntries, targetEntries, secretKeys, false);
+
+      // added
+      expect(result.added).toEqual([
+        { key: 'NEW_KEY', action: 'added', previousValue: '', nextValue: 'new' },
+      ]);
+
+      // removed - JWT_SECRET not in target either, gets masked
+      expect(result.removed).toEqual([
+        { key: 'JWT_SECRET', action: 'removed', previousValue: maskSecretValue('super-secret-value-123'), nextValue: '' },
+        { key: 'OLD_KEY', action: 'removed', previousValue: 'old', nextValue: '' },
+      ]);
+
+      // updated - includes action field from computeRevisionChanges
+      expect(result.updated).toEqual([
+        { key: 'PORT', action: 'updated', previousValue: '3000', nextValue: '8080' },
+        { key: 'SECRET_CHANGE', action: 'updated', previousValue: maskSecretValue('oldSecret'), nextValue: maskSecretValue('newSecret') },
+        { key: 'UNUSED', action: 'updated', previousValue: 'value', nextValue: 'changed' },
+      ]);
+
+      // totalChanges
+      expect(result.totalChanges).toBe(6);
+
+      // masking verification for secret key
+      const secretMaskedPrevious = maskSecretValue('oldSecret');
+      const secretMaskedNext = maskSecretValue('newSecret');
+      const secretUpdate = result.updated.find((u) => u.key === 'SECRET_CHANGE');
+      expect(secretUpdate).toBeDefined();
+      expect(secretUpdate.previousValue).toBe(secretMaskedPrevious);
+      expect(secretUpdate.nextValue).toBe(secretMaskedNext);
     });
   });
 });

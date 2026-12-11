@@ -117,6 +117,23 @@ export function redactChanges(changes = [], secretKeys = new Set(), revealSecret
   });
 }
 
+export function compareEnvironments(baseEntries, targetEntries, secretKeys, revealSecrets) {
+  const changes = computeRevisionChanges(baseEntries, targetEntries);
+  const redacted = redactChanges(changes, secretKeys, revealSecrets);
+
+  const added = redacted.filter((c) => c.action === 'added');
+  const removed = redacted.filter((c) => c.action === 'removed');
+  const updated = redacted.filter((c) => c.action === 'updated');
+
+  return {
+    added,
+    removed,
+    updated,
+    totalChanges: redacted.length,
+    revealSecrets,
+  };
+}
+
 export function analyzeProjectDrift({
   environments = ['development', 'staging', 'production'],
   schemaKeys = [],
