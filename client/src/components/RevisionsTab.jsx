@@ -14,6 +14,7 @@ export function RevisionsTab({ projectId, environments, revealSecrets, onDataCha
 
   const [redactSecrets, setRedactSecrets] = useState(true);
   const [exportedText, setExportedText] = useState('');
+  const [exportedFilename, setExportedFilename] = useState('');
   const [copied, setCopied] = useState(false);
 
   const [error, setError] = useState('');
@@ -67,10 +68,22 @@ export function RevisionsTab({ projectId, environments, revealSecrets, onDataCha
     try {
       const res = await api.exportEnvironment(projectId, selectedEnv, redactSecrets);
       setExportedText(res.content);
+      setExportedFilename(res.filename || `${selectedEnv}.env`);
       setCopied(false);
     } catch (err) {
       setError(err.message || 'Export failed');
     }
+  }
+
+  function handleDownload() {
+    if (!exportedText) return;
+    const blob = new Blob([exportedText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = exportedFilename || `${selectedEnv}.env`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async function handleCopy() {
@@ -175,9 +188,14 @@ export function RevisionsTab({ projectId, environments, revealSecrets, onDataCha
                   Generate Output
                 </button>
                 {exportedText && (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={handleCopy}>
-                    <Copy size={14} /> {copied ? 'Copied' : 'Copy'}
-                  </button>
+                  <>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownload}>
+                      <Download size={14} /> Download
+                    </button>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={handleCopy}>
+                      <Copy size={14} /> {copied ? 'Copied' : 'Copy'}
+                    </button>
+                  </>
                 )}
               </div>
             </div>

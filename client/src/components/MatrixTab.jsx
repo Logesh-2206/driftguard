@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Lock, Pencil, Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, Lock, Pencil, Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { StatusBadge } from './StatusBadge.jsx';
 
 export function MatrixTab({
@@ -18,6 +18,13 @@ export function MatrixTab({
   const [newValue, setNewValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [copiedCell, setCopiedCell] = useState('');
+
+  async function handleCopyCell(cellId, value) {
+    await navigator.clipboard.writeText(value);
+    setCopiedCell(cellId);
+    setTimeout(() => setCopiedCell((curr) => (curr === cellId ? '' : curr)), 1500);
+  }
 
   const environments = data.project.environments;
 
@@ -76,6 +83,7 @@ export function MatrixTab({
       await onSaveEnvironment(editingEnv, {
         entries: entriesToSave,
         note: revisionNote.trim() || `Updated ${editingEnv} values`,
+        expectedVersion: data.environments[editingEnv]?.version,
       });
       setEditingEnv(null);
     } catch (err) {
@@ -311,11 +319,29 @@ export function MatrixTab({
 
                   {environments.map((envName) => {
                     const cell = row.values[envName];
+                    const cellId = `${row.key}:${envName}`;
+                    const canCopy = cell.hasValue && !cell.isMasked;
                     return (
                       <td key={envName}>
                         <div className="cell-box">
-                          <div className={`cell-value cell-${cell.status}`}>
-                            {cell.hasValue ? cell.value : <span style={{ opacity: 0.6 }}>(empty)</span>}
+                          <div
+                            className={`cell-value cell-${cell.status}`}
+                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}
+                          >
+                            <span style={{ overflowWrap: 'anywhere' }}>
+                              {cell.hasValue ? cell.value : <span style={{ opacity: 0.6 }}>(empty)</span>}
+                            </span>
+                            {canCopy && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost"
+                                style={{ padding: 2, color: '#64748b', flexShrink: 0 }}
+                                title="Copy value"
+                                onClick={() => handleCopyCell(cellId, cell.value)}
+                              >
+                                {copiedCell === cellId ? <Check size={13} color="#047857" /> : <Copy size={13} />}
+                              </button>
+                            )}
                           </div>
                           {cell.error && <span className="cell-error-text">{cell.error}</span>}
                           {cell.status === 'undeclared' && (
