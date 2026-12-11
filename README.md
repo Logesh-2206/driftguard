@@ -18,8 +18,8 @@ Deployments frequently break when a key exists locally in `.env` but is missing 
   - `SHARED_SECRET_WARNING` — flags keys marked `isSecret` that have the exact same value across multiple environments (e.g., dev secret copied into prod).
   - `ENV_KEY_DRIFT` — optional key present in the baseline environment (`development`) but absent in downstream environments.
   - Calculates a 0–100% readiness score per environment.
-- **Bulk `.env` Import & Export:** Paste raw `.env` files to merge or replace an environment, and export formatted `.env` files with optional `<REDACTED>` masking for secrets.
-- **Revision Snapshots & One-Click Rollback:** Every environment edit or import records a versioned snapshot (`ConfigRevision`) with key-by-key diffs (`+ added`, `~ updated`, `- removed`) and supports rolling back to any earlier version.
+- **Bulk `.env` Import & Export:** Paste raw `.env` files to merge or replace an environment, and export or download formatted `.env` files with optional `<REDACTED>` masking for secrets.
+- **Revision Snapshots, Optimistic Locking & Rollback:** Every environment edit or import records a versioned snapshot (`ConfigRevision`) with key-by-key diffs (`+ added`, `~ updated`, `- removed`), supports `expectedVersion` optimistic concurrency checks (`409 VERSION_CONFLICT`), and allows rolling back to any earlier version.
 
 ## Tech Stack
 
@@ -66,7 +66,7 @@ driftguard/
 │       ├── components/      # MatrixTab, DriftReportTab, SchemaContractTab, RevisionsTab, Layout
 │       ├── pages/           # AuthPage, DashboardPage, ProjectPage
 │       └── styles/          # CSS variables and layout rules
-└── CODE0_TASKS.md           # Guided checklist for Code0 tasks to complete and verify in VS Code
+└── docs/screenshots/        # Live application screenshots
 ```
 
 ## Setup & Installation
@@ -140,14 +140,12 @@ Demo login: `demo@driftguard.dev` / `DemoPass123!`
 npm test
 ```
 
-- Runs unit tests for `driftEngine` and `envParser`, plus Supertest HTTP contract tests (`400` validation errors, `401` auth checks, `404` unknown routes, `/api/v1/health`).
-- If MongoDB is running at `MONGODB_TEST_URI`, the end-to-end integration test (`server/tests/integration.test.js`) also verifies registration, project creation, `.env` import/export, drift detection, and revision rollback against MongoDB.
+- Runs unit tests for `driftEngine` and `envParser`, Supertest HTTP contract tests (`400` validation errors, `401` auth checks, `404` unknown routes, `/api/v1/health`), and full MongoDB end-to-end integration tests (`server/tests/integration.test.js`) using an isolated `MongoMemoryServer` instance (covering registration, project creation, `.env` import/export, drift detection, duplicate schema validation, `expectedVersion` optimistic concurrency conflicts, and revision rollback).
 
 ## Known Limitations
 
 - Secrets are stored as plaintext in MongoDB and masked at the API/UI layer; a production deployment should encrypt secret values at rest using envelope encryption (e.g., KMS or AES-256-GCM).
 - Projects are scoped to a single owner account; team invitations and role-based access control (Admin / Editor / Viewer) are not implemented in this version.
-- Concurrent edits to the same environment use last-write-wins rather than optimistic locking (`If-Match` / version check).
 - The React client uses in-app state navigation rather than deep-linked URL routes per project/tab.
 
 ## Screenshots
@@ -166,7 +164,7 @@ npm test
 
 ## AI Development Experience (Code0)
 
-> Complete 3–5 development activities in VS Code using the [Code0 Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) (see `CODE0_TASKS.md` for concrete tasks) and replace the table below with your actual experience, what you independently verified, and the final outcome.
+> Document 3–5 activities completed using the [Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) before submitting.
 
 | # | Development Activity | How Code0 Helped | What I Independently Verified | Final Outcome |
 | :-: | :--- | :--- | :--- | :--- |
