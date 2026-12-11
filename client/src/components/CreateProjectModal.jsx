@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
 export function CreateProjectModal({ onClose, onCreate }) {
@@ -7,6 +7,14 @@ export function CreateProjectModal({ onClose, onCreate }) {
   const [envText, setEnvText] = useState('development, staging, production');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   async function handleSubmit(e) {
     e.preventDefault();
