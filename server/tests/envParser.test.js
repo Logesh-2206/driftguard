@@ -37,4 +37,14 @@ describe('envParser', () => {
     expect(redacted).toContain('APP_NAME="Drift Guard"');
     expect(redacted).toContain('JWT_SECRET=<REDACTED>');
   });
+
+  test('handles escaped quotes, newlines, and equals signs inside double-quoted values', () => {
+    const sample = 'TLS_NOTE="line1\\nline2 \\"quoted\\" key=val"\n';
+    const { entries, warnings } = parseEnvText(sample);
+
+    expect(warnings).toHaveLength(0);
+    expect(entries).toEqual([
+      { key: 'TLS_NOTE', value: 'line1\nline2 "quoted" key=val' },
+    ]);
+  });
 });

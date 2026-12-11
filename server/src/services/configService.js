@@ -69,12 +69,21 @@ export async function updateEnvironmentConfig(
   ownerId,
   projectId,
   environment,
-  { entries, note = 'Manual update' }
+  { entries, note = 'Manual update', expectedVersion }
 ) {
   const project = await getProjectOrThrow(ownerId, projectId);
   assertValidEnvironment(project, environment);
 
   const envConfig = await getOrCreateEnvConfig(project._id, environment, ownerId);
+
+  if (expectedVersion !== undefined && envConfig.currentVersion !== expectedVersion) {
+    throw new AppError(
+      `Version conflict on "${environment}": expected v${expectedVersion}, but latest is v${envConfig.currentVersion}. Refresh and try again.`,
+      409,
+      'VERSION_CONFLICT'
+    );
+  }
+
   const normalizedNext = normalizeEntries(entries);
   const changes = computeRevisionChanges(envConfig.entries, normalizedNext);
 

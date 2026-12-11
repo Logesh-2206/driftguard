@@ -121,4 +121,57 @@ describe('DriftGuard MongoDB end-to-end workflows', () => {
     expect(revisions.status).toBe(200);
     expect(revisions.body.revisions[0].note).toBe('Rollback to v2');
   });
+
+  test('enforces optimistic version locking, rejects duplicate schema keys, and handles invalid ObjectId', async () => {
+    const reg = await request(app).post('/api/v1/auth/register').send({
+      name: 'Lock Tester',
+      email: 'lock@driftguard.dev',
+      password: 'Password123!',
+    });
+    const authHeader = { Authorization: `Bearer ${reg.body.token}` };
+
+    const badId = await request(app).get('/api/v1/projects/not-a-valid-id').set(authHeader);
+    expect(badId.status).toBe(400);
+    expect(badId.body.error.code).toBe('INVALID_ID');
+
+    const created = await request(app)
+      .post('/api/v1/projects')
+      .set(authHeader)
+      .send({ name: 'Auth API', environments: ['production'] });
+    const projectId = created.body.project.id;
+
+    const dupSchema = await request(app)
+      .put(`/api/v1/projects/${projectId}/schema`)
+      .set(authHeader)
+      .send({
+        schemaKeys: [
+          { key: 'PORT', type: 'number', required: true },
+          { key: 'PORT', type: 'string', required: false },
+        ],
+      });
+    expect(dupSchema.status).toBe(400);
+    expect(dupSchema.body.error.code).toBe('VALIDATION_ERROR');
+
+    const okUpdate = await request(app)
+      .put(`/api/v1/projects/${projectId}/environments/production`)
+      .set(authHeader)
+      .send({
+        entries: [{ key: 'PORT', value: '8080' }],
+        expectedVersion: 1,
+        note: 'Set initial port',
+      });
+    expect(okUpdate.status).toBe(200);
+    expect(okUpdate.body.version).toBe(2);
+
+    const staleUpdate = await request(app)
+      .put(`/api/v1/projects/${projectId}/environments/production`)
+      .set(authHeader)
+      .send({
+        entries: [{ key: 'PORT', value: '9090' }],
+        expectedVersion: 1,
+        note: 'Stale tab overwrite attempt',
+      });
+    expect(staleUpdate.status).toBe(409);
+    expect(staleUpdate.body.error.code).toBe('VERSION_CONFLICT');
+  });
 });

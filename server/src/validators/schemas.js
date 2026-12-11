@@ -70,6 +70,7 @@ export const updateEnvConfigSchema = z.object({
     )
     .max(200),
   note: z.string().trim().max(200).optional().default('Manual update'),
+  expectedVersion: z.number().int().positive().optional(),
 });
 
 export const importEnvSchema = z.object({
